@@ -1,0 +1,54 @@
+name: Daily Long-Form (8-12+ Min Automated)
+
+on:
+  schedule:
+    - cron: "30 21 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        type: boolean
+        default: true
+
+jobs:
+  produce-longform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install system FFmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg build-essential cmake
+
+      - name: Cache Pure-C Qwen3-TTS & Rust 2D Cinema Binaries
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.local/qwen3-tts
+            ~/.local/cinema-tools
+          key: curiosity-v2-bins-${{ runner.os }}
+
+      - name: Sync Python environment
+        run: uv sync --no-dev
+
+      - name: Run Packaging, Expressive TTS, Full-Body Action Director & QC Gate
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          APPRISE_URLS: ${{ secrets.APPRISE_URLS }}
+        run: |
+          DRY_FLAG=""
+          if [ "${{ inputs.dry_run }}" != "false" ]; then DRY_FLAG="--dry-run"; fi
+          uv run python scripts/outlier_miner.py $DRY_FLAG
+          uv run python scripts/tts_engine.py $DRY_FLAG
+          uv run python scripts/action_director.py $DRY_FLAG
+          uv run python scripts/qa_gate.py
+
+      - name: Prune uv cache
+        if: always()
+        run: uv cache prune --ci

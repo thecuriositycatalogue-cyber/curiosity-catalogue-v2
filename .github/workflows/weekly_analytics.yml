@@ -1,0 +1,20 @@
+name: Weekly Analytics Feedback Loop
+
+on:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+jobs:
+  sync-analytics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --no-dev
+      - run: uv run python scripts/analytics_sync.py
+      - if: always()
+        run: uv cache prune --ci
